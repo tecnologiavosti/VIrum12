@@ -79,6 +79,15 @@ Deno.serve(async (req) => {
     const externalReference = `${userId}:${plan.id}:${crypto.randomUUID()}`;
     const amount = Number((finalCents / 100).toFixed(2));
 
+    // A URL de webhook precisa ser pública: SUPABASE_URL pode apontar para
+    // o gateway interno do Docker, inacessível aos servidores do Mercado Pago.
+    const publicSupabaseUrl = (Deno.env.get('SUPABASE_PUBLIC_URL') || new URL(req.url).origin).replace(/\/$/, '');
+    const publicWebhookUrl = new URL('/functions/v1/mp-webhook', publicSupabaseUrl);
+    if (publicWebhookUrl.protocol !== 'https:' ||
+        ['localhost', '127.0.0.1', 'api-gw', 'supabase-envoy'].includes(publicWebhookUrl.hostname)) {
+      throw new Error('Configure SUPABASE_PUBLIC_URL com a URL HTTPS pública do Supabase da Virum');
+    }
+
     const prefBody = {
       items: [{
         id: plan.id,
@@ -97,7 +106,7 @@ Deno.serve(async (req) => {
       auto_return: 'approved',
       external_reference: externalReference,
       metadata: { user_id: userId, plan_id: plan.id, coupon_code: couponCode, discount_cents: discountCents },
-      notification_url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/mp-webhook`,
+      notification_url: publicWebhookUrl.toString(),
       statement_descriptor: 'VIRUM',
     };
 
