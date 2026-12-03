@@ -134,8 +134,12 @@ export function AffiliatePanel() {
 
   const copyCode = async () => {
     if (!data?.affiliate?.code) return;
-    await navigator.clipboard.writeText(data.affiliate.code);
-    toast.success('Código copiado!');
+    try {
+      await navigator.clipboard.writeText(data.affiliate.code);
+      toast.success('Código copiado!');
+    } catch {
+      toast.error('Não foi possível copiar automaticamente. Selecione e copie o código manualmente.');
+    }
   };
 
   if (loading) {
