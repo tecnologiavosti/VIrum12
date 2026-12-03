@@ -81,19 +81,34 @@ export default function AdminUserDetail() {
 
   const grantPlan = async () => {
     if (!grantPlanId) return;
-    await supabase.rpc('admin_grant_plan', { _user_id: id, _plan_id: grantPlanId });
+    const { data: result, error } = await supabase.rpc('admin_grant_plan', { _user_id: id, _plan_id: grantPlanId });
+    const response = result as { success?: boolean; error?: string } | null;
+    if (error || response?.success === false || response?.error) {
+      toast.error(error?.message || response?.error || 'Não foi possível atualizar o plano');
+      return;
+    }
     toast.success('Plano concedido');
     load();
   };
 
   const removePlan = async () => {
-    await supabase.rpc('admin_remove_plan', { _user_id: id });
+    const { data: result, error } = await supabase.rpc('admin_remove_plan', { _user_id: id });
+    const response = result as { success?: boolean; error?: string } | null;
+    if (error || response?.success === false || response?.error) {
+      toast.error(error?.message || response?.error || 'Não foi possível atualizar o plano');
+      return;
+    }
     toast.success('Plano removido');
     load();
   };
 
   const forceRenew = async () => {
-    await supabase.rpc('admin_force_renew', { _user_id: id });
+    const { data: result, error } = await supabase.rpc('admin_force_renew', { _user_id: id });
+    const response = result as { success?: boolean; error?: string } | null;
+    if (error || response?.success === false || response?.error) {
+      toast.error(error?.message || response?.error || 'Não foi possível atualizar o plano');
+      return;
+    }
     toast.success('Renovação forçada');
     load();
   };
