@@ -63,20 +63,20 @@ export default function AdminFinance() {
         <p className="text-sm text-muted-foreground mt-1">Receita, assinaturas e pagamentos</p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
         {cards.map(c => (
-          <div key={c.label} className="glass-card rounded-2xl p-5">
+          <div key={c.label} className="glass-card rounded-2xl p-4 sm:p-5 min-w-0">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs uppercase tracking-wider text-muted-foreground">{c.label}</span>
               <c.icon className="h-4 w-4 text-primary" />
             </div>
-            <div className="font-serif text-2xl md:text-3xl truncate">{c.value}</div>
+            <div className="font-serif text-xl sm:text-2xl lg:text-3xl tabular-nums break-words">{c.value}</div>
           </div>
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="glass-card rounded-2xl p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="glass-card rounded-2xl p-4 sm:p-6 min-w-0">
           <h3 className="font-serif text-lg mb-4">Receita diária (R$)</h3>
           <ResponsiveContainer width="100%" height={280}>
             <AreaChart data={series}>
@@ -111,7 +111,7 @@ export default function AdminFinance() {
 
       <div className="glass-card rounded-2xl p-6">
         <h3 className="font-serif text-lg mb-4">Por plano</h3>
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {plansOv.map(p => (
             <div key={p.name} className="border border-border/40 rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
@@ -132,8 +132,8 @@ export default function AdminFinance() {
         <div className="p-6 border-b border-border/40">
           <h3 className="font-serif text-lg">Últimos pagamentos</h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto overscroll-x-contain">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/30 text-left">
               <tr>
                 <th className="p-4 font-medium text-muted-foreground">Data</th>
