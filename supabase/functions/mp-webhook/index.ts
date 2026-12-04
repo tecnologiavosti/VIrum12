@@ -85,11 +85,11 @@ Deno.serve(async (req) => {
       const [userId, planId] = externalRef.split(':');
       if (userId && planId && /^[0-9a-f-]{36}$/i.test(userId) && /^[0-9a-f-]{36}$/i.test(planId)) {
         // O evento deve corresponder a um checkout realmente iniciado pela VIRUM.
-        const { data: checkoutEvents, error: checkoutError } = await admin.from('payment_events')
-          .select('id,payload').eq('user_id', userId).eq('event_type', 'checkout_created')
-          .order('created_at', { ascending: false }).limit(100);
+        const { data: checkoutEvent, error: checkoutError } = await admin.from('payment_events')
+          .select('id').eq('user_id', userId).eq('event_type', 'checkout_created')
+          .contains('payload', { external_reference: externalRef }).limit(1).maybeSingle();
         if (checkoutError) throw checkoutError;
-        const recognized = (checkoutEvents ?? []).some(e => (e.payload as Record<string, unknown>)?.external_reference === externalRef);
+        const recognized = !!checkoutEvent;
         if (!recognized) throw new Error('Unknown checkout reference');
         const { data: previousPayment } = await admin.from('payments')
           .select('id,status').eq('provider_payment_id', String(resource.id)).maybeSingle();
