@@ -17,6 +17,17 @@ async function getMpToken(admin: ReturnType<typeof createClient>) {
   return typeof v === 'string' ? v : String(v ?? '');
 }
 
+function validCpf(value: string): boolean {
+  const cpf = value.replace(/\D/g, '');
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+  for (let digit = 9; digit <= 10; digit++) {
+    const sum = [...cpf.slice(0, digit)].reduce((total, n, i) => total + Number(n) * (digit + 1 - i), 0);
+    const expected = (sum * 10) % 11 % 10;
+    if (expected !== Number(cpf[digit])) return false;
+  }
+  return true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -77,7 +88,7 @@ Deno.serve(async (req) => {
 
     const origin = req.headers.get('origin') ?? 'https://virum.com.br';
     const isPix = pix_cpf !== undefined;
-    if (isPix && (typeof pix_cpf !== 'string' || !/^\d{11}$/.test(pix_cpf) ||
+    if (isPix && (typeof pix_cpf !== 'string' || !validCpf(pix_cpf) ||
       typeof checkout_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkout_id))) {
       return new Response(JSON.stringify({ error: 'Informe CPF válido para o Pix.' }), { status: 400, headers: corsHeaders });
     }
