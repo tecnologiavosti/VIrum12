@@ -17,27 +17,6 @@ async function getMpToken(admin: ReturnType<typeof createClient>) {
   return typeof v === 'string' ? v : String(v ?? '');
 }
 
-function planDurationMs() { return 30 * 24 * 3600 * 1000; }
-
-async function activateSubscription(admin: ReturnType<typeof createClient>, userId: string, planId: string | null) {
-  const now = new Date();
-  const end = new Date(now.getTime() + planDurationMs());
-  await admin.from('subscriptions').upsert(
-    {
-      user_id: userId,
-      plan_id: planId || null,
-      status: 'active',
-      current_period_start: now.toISOString(),
-      current_period_end: end.toISOString(),
-      next_billing_date: end.toISOString(),
-      expires_at: end.toISOString(),
-      cancel_at_period_end: false,
-      updated_at: now.toISOString(),
-    },
-    { onConflict: 'user_id' as never },
-  );
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -91,8 +70,6 @@ Deno.serve(async (req) => {
         if (checkoutError) throw checkoutError;
         const recognized = !!checkoutEvent;
         if (!recognized) throw new Error('Unknown checkout reference');
-        const { data: previousPayment } = await admin.from('payments')
-          .select('id,status').eq('provider_payment_id', String(resource.id)).maybeSingle();
         const { data: pay, error: saveError } = await admin.from('payments').upsert({
           user_id: userId,
           plan_id: planId || null,
@@ -115,8 +92,11 @@ Deno.serve(async (req) => {
           payload: resource,
         });
 
-        if (resource.status === 'approved' && previousPayment?.status !== 'approved') {
-          await activateSubscription(admin, userId, planId);
+        if (resource.status === 'approved') {
+          // The database locks by user and records payment_id, so replayed webhooks
+          // cannot extend access more than once or create duplicate commissions.
+          const { error: activationError } = await admin.rpc('activate_virum_approved_payment', { _payment_id: pay.id });
+          if (activationError) throw activationError;
         }
         // Falhas/cancelamentos de uma tentativa não podem revogar outra assinatura ativa.
         // Reembolsos e chargebacks exigem conciliação da cobrança vinculada ao período.
