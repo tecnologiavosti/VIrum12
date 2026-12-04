@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     if (finalCents === 0 && couponCode) {
       const { data: activation, error: activationError } = await admin.rpc('redeem_virum_free_coupon', {
         _user_id: userId, _plan_id: plan.id, _code: couponCode,
-        _reference: `free:${userId}:${plan.id}:${crypto.randomUUID()}`,
+        _reference: `free:${userId}:${plan.id}:${typeof checkout_id === 'string' && /^[0-9a-f-]{36}$/i.test(checkout_id) ? checkout_id : crypto.randomUUID()}`,
       });
       if (activationError || !activation?.activated) {
         return new Response(JSON.stringify({ error: activationError?.message || 'Não foi possível ativar o plano gratuito.' }),
