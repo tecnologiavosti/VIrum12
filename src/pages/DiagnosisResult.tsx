@@ -1023,6 +1023,19 @@ export default function DiagnosisResult() {
         pageIdx += 1;
       }
 
+      // Footer is drawn after slicing so it never overlaps dossier images or captions.
+      const totalPages = pdf.internal.getNumberOfPages();
+      for (let page = 1; page <= totalPages; page += 1) {
+        pdf.setPage(page);
+        pdf.setDrawColor(220, 220, 220);
+        pdf.line(MARGIN, pageHmm - 11, pageWmm - MARGIN, pageHmm - 11);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        pdf.setTextColor(120, 120, 120);
+        pdf.text('VIRUM · DOSSIÊ DE IMAGEM', MARGIN, pageHmm - 7);
+        pdf.text(`${page} / ${totalPages}`, pageWmm - MARGIN, pageHmm - 7, { align: 'right' });
+      }
+
       const pdfBlob = pdf.output('blob');
       const typedBlob = pdfBlob.type === 'application/pdf'
         ? pdfBlob
