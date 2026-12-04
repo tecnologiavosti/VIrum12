@@ -553,7 +553,7 @@ export default function Dashboard() {
 
                 {/* Pagination */}
                 {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 mt-8">
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-8">
                     <Button
                       variant="outline"
                       size="sm"
@@ -562,12 +562,14 @@ export default function Dashboard() {
                     >
                       Anterior
                     </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter(page => page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1)
+                      .map(page => (
                       <Button
                         key={page}
                         variant={page === currentPage ? "default" : "outline"}
                         size="sm"
-                        className="w-9 h-9 p-0"
+                        className="min-w-9 h-9 p-0"
                         onClick={() => setCurrentPage(page)}
                       >
                         {page}
