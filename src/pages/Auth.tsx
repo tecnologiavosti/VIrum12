@@ -27,7 +27,7 @@ const signInSchema = z.object({
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
-  const [isSignUp, setIsSignUp] = useState(searchParams.get('mode') === 'signup');
+  const [isSignUp, setIsSignUp] = useState(searchParams.get('mode') === 'signup' || !!searchParams.get('ref'));
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -35,7 +35,7 @@ export default function Auth() {
     fullName: '',
     email: '',
     password: '',
-    referralCode: '',
+    referralCode: searchParams.get('ref')?.trim().toUpperCase() || '',
   });
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
