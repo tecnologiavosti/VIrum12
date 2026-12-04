@@ -77,13 +77,23 @@ Deno.serve(async (req) => {
     }
 
     const r = await fetch(resourceUrl, { headers: { Authorization: `Bearer ${mpToken}` } });
+    if (!r.ok) throw new Error(`Mercado Pago API ${r.status}`);
     const resource = await r.json();
 
     if (kind === 'payment') {
       const externalRef = String(resource.external_reference ?? '');
       const [userId, planId] = externalRef.split(':');
-      if (userId) {
-        const { data: pay } = await admin.from('payments').upsert({
+      if (userId && planId && /^[0-9a-f-]{36}$/i.test(userId) && /^[0-9a-f-]{36}$/i.test(planId)) {
+        // O evento deve corresponder a um checkout realmente iniciado pela VIRUM.
+        const { data: checkoutEvents, error: checkoutError } = await admin.from('payment_events')
+          .select('id,payload').eq('user_id', userId).eq('event_type', 'checkout_created')
+          .order('created_at', { ascending: false }).limit(100);
+        if (checkoutError) throw checkoutError;
+        const recognized = (checkoutEvents ?? []).some(e => (e.payload as Record<string, unknown>)?.external_reference === externalRef);
+        if (!recognized) throw new Error('Unknown checkout reference');
+        const { data: previousPayment } = await admin.from('payments')
+          .select('id,status').eq('provider_payment_id', String(resource.id)).maybeSingle();
+        const { data: pay, error: saveError } = await admin.from('payments').upsert({
           user_id: userId,
           plan_id: planId || null,
           provider: 'mercadopago',
@@ -95,6 +105,7 @@ Deno.serve(async (req) => {
           raw_payload: resource,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'provider_payment_id' as never }).select().single();
+        if (saveError || !pay) throw saveError ?? new Error('Payment not persisted');
 
         await admin.from('payment_events').insert({
           user_id: userId,
@@ -104,13 +115,11 @@ Deno.serve(async (req) => {
           payload: resource,
         });
 
-        if (resource.status === 'approved' && planId) {
+        if (resource.status === 'approved' && previousPayment?.status !== 'approved') {
           await activateSubscription(admin, userId, planId);
-        } else if (['rejected', 'cancelled', 'refunded', 'charged_back'].includes(String(resource.status))) {
-          await admin.from('subscriptions').update({
-            status: 'canceled', updated_at: new Date().toISOString(),
-          }).eq('user_id', userId);
         }
+        // Falhas/cancelamentos de uma tentativa não podem revogar outra assinatura ativa.
+        // Reembolsos e chargebacks exigem conciliação da cobrança vinculada ao período.
       }
     } else if (kind === 'merchant_order') {
       // Merchant order may aggregate payments — re-fetch each payment
@@ -119,7 +128,14 @@ Deno.serve(async (req) => {
         if (p.status === 'approved') {
           const externalRef = String(resource.external_reference ?? '');
           const [userId, planId] = externalRef.split(':');
-          if (userId && planId) await activateSubscription(admin, userId, planId);
+          if (userId && planId) {
+            const { data: current } = await admin.from('subscriptions')
+              .select('status,expires_at,current_period_end').eq('user_id', userId).maybeSingle();
+            const until = current?.expires_at ?? current?.current_period_end;
+            if (!(current?.status === 'active' && until && new Date(until).getTime() > Date.now())) {
+              await activateSubscription(admin, userId, planId);
+            }
+          }
         }
       }
     } else if (kind === 'preapproval') {
@@ -128,6 +144,12 @@ Deno.serve(async (req) => {
       const mpStatus = String(resource.status ?? '');
       const status = mpStatus === 'authorized' ? 'active' : mpStatus === 'cancelled' ? 'canceled' : 'pending';
       if (userId) {
+        const { data: activeSub } = await admin.from('subscriptions')
+          .select('status,expires_at,current_period_end').eq('user_id', userId).maybeSingle();
+        const activeUntil = activeSub?.expires_at ?? activeSub?.current_period_end;
+        if (activeSub?.status === 'active' && activeUntil && new Date(activeUntil).getTime() > Date.now() && status !== 'active') {
+          return new Response('ok', { headers: corsHeaders });
+        }
         await admin.from('subscriptions').upsert(
           {
             user_id: userId,
@@ -147,6 +169,6 @@ Deno.serve(async (req) => {
     await admin.from('webhook_logs').insert({
       provider: 'mercadopago', event_type: 'error', payload, status: 'error', error: String(e),
     });
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('Temporary webhook processing error', { status: 500, headers: corsHeaders });
   }
 });
