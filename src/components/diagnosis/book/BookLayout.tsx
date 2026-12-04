@@ -104,7 +104,7 @@ export function BookLayout({ diagnosis }: { diagnosis: DiagnosisRecord }) {
 
   return (
     <div className="relative">
-      <div className="lg:hidden sticky top-[64px] z-20 -mx-4 sm:-mx-6 mb-4 border-b border-border bg-background/95 backdrop-blur">
+      <div className="lg:hidden sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 sm:-mx-6 mb-4 border-b border-border bg-background/95 backdrop-blur">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
             <button
@@ -124,14 +124,14 @@ export function BookLayout({ diagnosis }: { diagnosis: DiagnosisRecord }) {
         </Sheet>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-10">
+      <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)] gap-6 lg:gap-8 xl:gap-10 min-w-0">
         <aside className="hidden lg:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-4">
             <BookSidebar chapters={chapters} activeId={activeId} onNavigate={navigate} d={diagnosis} />
           </div>
         </aside>
 
-        <article className="max-w-2xl" data-pdf-source="virum-book">
+        <article className="w-full min-w-0 max-w-3xl mx-auto overflow-wrap-anywhere" data-pdf-source="virum-book">
           <CoverSection d={diagnosis} />
           {chapters.map((c) => {
             const img = CHAPTER_IMAGE[c.id];
