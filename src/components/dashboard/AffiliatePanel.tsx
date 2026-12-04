@@ -24,6 +24,7 @@ interface Data {
   has_affiliate: boolean;
   affiliate?: { id: string; code: string; status: string; created_at: string };
   referrals_count?: number;
+  clicks_count?: number;
   paying_count?: number;
   total_sold_cents?: number;
   pending_commission_cents?: number;
@@ -82,6 +83,7 @@ export function AffiliatePanel() {
   const [loading, setLoading] = useState(true);
   const [payInfo, setPayInfo] = useState<PaymentInfo>({ pix_key_type: 'cpf', pix_key: '', holder_name: '', holder_cpf: '' });
   const [savingPay, setSavingPay] = useState(false);
+  const [copyingLink, setCopyingLink] = useState(false);
   const [payouts, setPayouts] = useState<Payout[]>([]);
 
   useEffect(() => {
@@ -132,6 +134,18 @@ export function AffiliatePanel() {
     window.open(signed.signedUrl, '_blank');
   };
 
+  const copyLink = async () => {
+    if (!data?.affiliate?.code) return;
+    const referralUrl = `${window.location.origin}/ref/${encodeURIComponent(data.affiliate.code)}`;
+    setCopyingLink(true);
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+      toast.success('Link de indicação copiado!');
+    } catch {
+      toast.error('Não foi possível copiar automaticamente. Selecione o endereço para copiar.');
+    } finally { setCopyingLink(false); }
+  };
+
   const copyCode = async () => {
     if (!data?.affiliate?.code) return;
     try {
@@ -180,6 +194,19 @@ export function AffiliatePanel() {
             <Copy className="h-4 w-4 mr-2" /> Copiar código
           </Button>
         </div>
+      </div>
+
+      <div className="glass-card rounded-2xl p-5 space-y-3">
+        <Label htmlFor="virum-affiliate-ref-link">Seu link individual de indicação</Label>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input id="virum-affiliate-ref-link" readOnly value={`${window.location.origin}/ref/${encodeURIComponent(a.code)}`}
+            onFocus={e => e.target.select()} className="font-mono text-xs sm:text-sm min-w-0" />
+          <Button onClick={copyLink} disabled={copyingLink} variant="outline" className="gap-2 shrink-0">
+            <Copy className="h-4 w-4" /> Copiar link
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">O link registra o clique e preenche automaticamente seu código no cadastro.</p>
+        <p className="text-xs text-muted-foreground">Cliques registrados: {data?.clicks_count ?? 0}</p>
       </div>
 
       {/* Stats */}
