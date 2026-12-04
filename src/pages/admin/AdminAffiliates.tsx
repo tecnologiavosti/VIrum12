@@ -6,11 +6,12 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Search, Users, DollarSign, Wallet, TrendingUp, CheckCircle2, Clock, Save } from 'lucide-react';
+import { Search, Users, DollarSign, Wallet, TrendingUp, CheckCircle2, Clock, Save, MousePointerClick } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Stats {
   total_affiliates: number;
+  total_clicks: number;
   active_affiliates: number;
   total_referrals: number;
   paying_referrals: number;
@@ -110,12 +111,12 @@ export default function AdminAffiliates() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-serif text-3xl text-gradient-gold">Programa de Afiliados</h2>
+        <h2 className="font-serif text-2xl sm:text-3xl text-gradient-gold">Programa de Afiliados</h2>
         <p className="text-sm text-muted-foreground mt-1">Gerencie afiliados, comissões e configurações.</p>
       </div>
 
       <Tabs defaultValue="dashboard">
-        <TabsList>
+        <TabsList className="w-full sm:w-auto overflow-x-auto flex justify-start">
           <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
           <TabsTrigger value="list">Afiliados</TabsTrigger>
           <TabsTrigger value="settings">Configurações</TabsTrigger>
@@ -124,6 +125,7 @@ export default function AdminAffiliates() {
         <TabsContent value="dashboard" className="mt-6 space-y-4">
           {stats && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard icon={MousePointerClick} label="Cliques em links" value={String(stats.total_clicks ?? 0)} />
               <StatCard icon={Users} label="Afiliados" value={String(stats.total_affiliates)} hint={`${stats.active_affiliates} ativos`} />
               <StatCard icon={TrendingUp} label="Indicados" value={String(stats.total_referrals)} hint={`${stats.paying_referrals} pagantes`} />
               <StatCard icon={DollarSign} label="Receita gerada" value={BRL(stats.total_revenue_cents)} />
