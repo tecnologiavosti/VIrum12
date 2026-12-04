@@ -29,6 +29,7 @@ export default function AdminUserDetail() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [grantPlanId, setGrantPlanId] = useState<string>('');
+  const [grantDays, setGrantDays] = useState<number>(30);
 
   const load = async () => {
     setLoading(true);
@@ -80,14 +81,16 @@ export default function AdminUserDetail() {
   };
 
   const grantPlan = async () => {
-    if (!grantPlanId) return;
-    const { data: result, error } = await supabase.rpc('admin_grant_plan', { _user_id: id, _plan_id: grantPlanId });
-    const response = result as { success?: boolean; error?: string } | null;
-    if (error || response?.success === false || response?.error) {
-      toast.error(error?.message || response?.error || 'Não foi possível atualizar o plano');
+    if (!grantPlanId || !Number.isInteger(grantDays) || grantDays < 1 || grantDays > 3650) {
+      toast.error('Informe uma duração entre 1 e 3650 dias.');
       return;
     }
-    toast.success('Plano concedido');
+    const { error } = await supabase.rpc('admin_grant_plan_for_days' as never, { _user_id: id, _plan_id: grantPlanId, _days: grantDays } as never);
+    if (error) {
+      toast.error(error.message || 'Não foi possível atualizar o plano');
+      return;
+    }
+    toast.success(`Plano concedido por ${grantDays} dias`);
     load();
   };
 
@@ -162,15 +165,19 @@ export default function AdminUserDetail() {
             <div>Status: <span className="text-foreground">{sub?.status || '—'}</span></div>
             <div>Próxima cobrança: <span className="text-foreground">{sub?.current_period_end ? new Date(sub.current_period_end).toLocaleDateString('pt-BR') : '—'}</span></div>
           </div>
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+            <div className="flex-1 min-w-0">
               <Label>Conceder plano</Label>
               <Select value={grantPlanId} onValueChange={setGrantPlanId}>
                 <SelectTrigger><SelectValue placeholder="Selecione um plano" /></SelectTrigger>
                 <SelectContent>{plans.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <Button variant="premium" onClick={grantPlan} disabled={!grantPlanId}>
+            <div className="w-full sm:w-28">
+              <Label htmlFor="grant-plan-days">Dias de acesso</Label>
+              <Input id="grant-plan-days" type="number" min={1} max={3650} step={1} value={grantDays} onChange={e => setGrantDays(Number(e.target.value))} />
+            </div>
+            <Button variant="premium" onClick={grantPlan} disabled={!grantPlanId || !Number.isInteger(grantDays) || grantDays < 1 || grantDays > 3650}>
               <Gift className="h-4 w-4 mr-2" /> Conceder
             </Button>
           </div>
