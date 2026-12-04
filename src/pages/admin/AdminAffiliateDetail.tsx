@@ -46,6 +46,30 @@ interface Payout {
   period_end?: string | null;
   receipt_url?: string | null;
 }
+interface ReferralPayment {
+  id: string;
+  amount_cents: number;
+  status: string;
+  created_at: string;
+  provider: string;
+  payment_method: string | null;
+  plan_name: string | null;
+  commission_cents: number | null;
+  commission_status: string | null;
+}
+interface ReferralDetails {
+  total: number;
+  clicks_count: number;
+  referrals: Array<{
+    referral_id: string;
+    referred_user_id: string;
+    full_name: string | null;
+    email: string | null;
+    registered_at: string;
+    code_used: string;
+    payments: ReferralPayment[];
+  }>;
+}
 interface PaymentInfo {
   pix_key_type: string;
   pix_key: string;
@@ -74,6 +98,9 @@ export default function AdminAffiliateDetail() {
   const [data, setData] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
   const [newCode, setNewCode] = useState('');
+  const [referralDetails, setReferralDetails] = useState<ReferralDetails | null>(null);
+  const [referralPage, setReferralPage] = useState(0);
+  const [loadingReferrals, setLoadingReferrals] = useState(false);
   const [savingCode, setSavingCode] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [payoutForm, setPayoutForm] = useState({
@@ -100,6 +127,24 @@ export default function AdminAffiliateDetail() {
   };
 
   useEffect(() => { load(); }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    let ignore = false;
+    setLoadingReferrals(true);
+    void supabase.rpc('admin_virum_affiliate_referral_details' as never, {
+      _affiliate_id: id, _offset: referralPage * 25,
+    } as never).then(({ data, error }) => {
+      if (ignore) return;
+      if (error) {
+        toast.error('Não foi possível carregar detalhes dos indicados.');
+      } else {
+        setReferralDetails(data as ReferralDetails | null);
+      }
+      setLoadingReferrals(false);
+    });
+    return () => { ignore = true; };
+  }, [id, referralPage]);
 
   const saveCode = async () => {
     if (!id) return;
@@ -298,6 +343,70 @@ export default function AdminAffiliateDetail() {
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="glass-card rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-border/40 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-serif text-lg">Conversões e pagamentos por indicação</h3>
+            <p className="text-xs text-muted-foreground">
+              {referralDetails?.clicks_count ?? 0} cliques · {referralDetails?.total ?? 0} cadastros · histórico de cobranças
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">Página {referralPage + 1}</span>
+        </div>
+        {loadingReferrals ? (
+          <p className="p-6 text-sm text-muted-foreground">Carregando histórico...</p>
+        ) : !referralDetails?.referrals?.length ? (
+          <p className="p-6 text-sm text-muted-foreground">Nenhuma indicação encontrada nesta página.</p>
+        ) : (
+          <div className="divide-y divide-border/40">
+            {referralDetails.referrals.map((referral) => (
+              <div key={referral.referral_id} className="p-4 sm:p-5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
+                  <div className="min-w-0">
+                    <p className="font-medium break-words">{referral.full_name || referral.email || 'Cliente indicado'}</p>
+                    <p className="text-xs text-muted-foreground break-all">{referral.email || 'E-mail não informado'}</p>
+                  </div>
+                  <p className="text-xs text-muted-foreground shrink-0">Cadastro: {new Date(referral.registered_at).toLocaleDateString('pt-BR')}</p>
+                </div>
+                {!referral.payments.length ? (
+                  <Badge variant="outline">Sem pagamento registrado</Badge>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-sm">
+                      <thead className="text-xs text-muted-foreground">
+                        <tr className="text-left">
+                          <th className="py-2 pr-3 font-medium">Data</th>
+                          <th className="py-2 pr-3 font-medium">Plano</th>
+                          <th className="py-2 pr-3 font-medium text-right">Pago</th>
+                          <th className="py-2 pr-3 font-medium text-right">Comissão</th>
+                          <th className="py-2 font-medium">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {referral.payments.map((payment) => (
+                          <tr key={payment.id} className="border-t border-border/30">
+                            <td className="py-2 pr-3">{new Date(payment.created_at).toLocaleDateString('pt-BR')}</td>
+                            <td className="py-2 pr-3">{payment.plan_name || '—'}</td>
+                            <td className="py-2 pr-3 text-right">{BRL(payment.amount_cents)}</td>
+                            <td className="py-2 pr-3 text-right">{payment.commission_cents == null ? '—' : BRL(payment.commission_cents)}</td>
+                            <td className="py-2"><Badge variant={payment.status === 'approved' ? 'default' : 'outline'}>{payment.status}{payment.commission_status ? ` · ${payment.commission_status}` : ''}</Badge></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3 p-4 border-t border-border/40">
+          <Button variant="outline" size="sm" disabled={referralPage === 0 || loadingReferrals} onClick={() => setReferralPage((p) => Math.max(0, p - 1))}>Anterior</Button>
+          <span className="text-xs text-muted-foreground">{Math.min(referralPage * 25 + (referralDetails?.referrals?.length ?? 0), referralDetails?.total ?? 0)} de {referralDetails?.total ?? 0}</span>
+          <Button variant="outline" size="sm" disabled={loadingReferrals || (referralPage + 1) * 25 >= (referralDetails?.total ?? 0)} onClick={() => setReferralPage((p) => p + 1)}>Próxima</Button>
         </div>
       </div>
 
