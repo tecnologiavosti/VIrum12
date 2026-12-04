@@ -52,6 +52,7 @@ function lazyWithRecovery<T extends React.ComponentType<any>>(
 }
 
 const Auth = lazyWithRecovery(() => import("./pages/Auth"));
+const AffiliateRedirect = lazyWithRecovery(() => import("./pages/AffiliateRedirect"));
 const Dashboard = lazyWithRecovery(() => import("./pages/Dashboard"));
 const Pricing = lazyWithRecovery(() => import("./pages/Pricing"));
 const HowItWorks = lazyWithRecovery(() => import("./pages/HowItWorks"));
@@ -156,6 +157,7 @@ function AnimatedRoutes() {
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<HomeRoute />} />
         <Route path="/auth" element={<Auth />} />
+        <Route path="/ref/:code" element={<AffiliateRedirect />} />
         <Route path="/account" element={<RequireUser><Dashboard /></RequireUser>} />
         <Route path="/pricing" element={<RequireUser><Pricing /></RequireUser>} />
         <Route path="/how-it-works" element={<RequireUser><HowItWorks /></RequireUser>} />
