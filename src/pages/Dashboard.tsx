@@ -277,20 +277,21 @@ export default function Dashboard() {
   return (
     <PageTransition>
       <Layout>
-        <div className="container mx-auto px-4 py-12">
+        <div className="container mx-auto max-w-7xl px-4 sm:px-6 py-7 sm:py-10 lg:py-12">
           {/* Header */}
-          <motion.div className="mb-12" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-            <h1 className="font-serif text-4xl md:text-5xl text-gradient-gold mb-2">
+          <motion.div className="mb-8 sm:mb-10 rounded-3xl border border-border/70 bg-gradient-to-br from-muted/60 via-background to-background p-5 sm:p-8 lg:p-10 shadow-sm" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">VIRUM · Área exclusiva</p>
+            <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl text-gradient-gold mb-3 leading-tight">
               Olá, {user?.user_metadata?.full_name?.split(' ')[0] || 'Bem-vindo'}!
             </h1>
-            <p className="text-muted-foreground text-lg">
+            <p className="max-w-2xl text-muted-foreground text-sm sm:text-base leading-relaxed">
               Gerencie seus diagnósticos e acompanhe sua jornada de estilo.
             </p>
-            <div className="flex flex-wrap gap-2 sm:gap-3 mt-4">
-              <Button variant="outline" size="sm" onClick={() => navigate('/profile')}>
+            <div className="flex flex-wrap gap-2 sm:gap-3 mt-6">
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => navigate('/profile')}>
                 <Settings className="mr-2 h-4 w-4" /> Meu Perfil
               </Button>
-              <Button variant="outline" size="sm" onClick={() => navigate('/pricing')}>
+              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => navigate('/pricing')}>
                 <Crown className="mr-2 h-4 w-4" /> Planos
               </Button>
               <Button
@@ -300,7 +301,7 @@ export default function Dashboard() {
               >
                 <Share2 className="mr-2 h-4 w-4" /> Afiliados
               </Button>
-              <Button variant="ghost" size="sm" onClick={handleSignOut}>
+              <Button variant="ghost" size="sm" className="rounded-xl" onClick={handleSignOut}>
                 <LogOut className="mr-2 h-4 w-4" /> Sair
               </Button>
             </div>
@@ -355,18 +356,19 @@ export default function Dashboard() {
 
           {/* Subscription Status */}
           <motion.div
-            className="glass-card rounded-2xl p-6 md:p-8 mb-8"
+            className="glass-card rounded-3xl p-5 sm:p-7 lg:p-8 mb-7 shadow-sm"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.4 }}
           >
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${hasActiveSubscription ? 'bg-primary/20' : 'bg-muted'}`}>
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                <div className={`w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center ${hasActiveSubscription ? 'bg-primary/20' : 'bg-muted'}`}>
                   <Crown className={`h-6 w-6 ${hasActiveSubscription ? 'text-primary' : 'text-muted-foreground'}`} />
                 </div>
-                <div>
-                  <h3 className="font-medium text-lg">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground mb-1">Meu plano</p>
+                  <h3 className="font-medium text-base sm:text-lg break-words">
                     {hasActiveSubscription ? (subscription?.plans?.name || planAccess?.plan_name || 'Assinatura Ativa') : 'Sem Assinatura'}
                   </h3>
                   <p className="text-muted-foreground text-sm">
@@ -387,7 +389,7 @@ export default function Dashboard() {
               {hasActiveSubscription && subscription?.current_period_end && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Calendar className="h-4 w-4" />
-                  Renova em {new Date(subscription.current_period_end).toLocaleDateString('pt-BR')}
+                  Acesso até {new Date(subscription.current_period_end).toLocaleDateString('pt-BR')}
                 </div>
               )}
             </div>
@@ -395,30 +397,30 @@ export default function Dashboard() {
 
           {/* Stats + New Diagnosis */}
           <motion.div
-            className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8"
             variants={staggerContainer}
             initial="initial"
             animate="animate"
           >
-            <motion.div variants={fadeInUp} className="glass-card rounded-xl p-5 text-center">
-              <div className="text-3xl font-serif text-primary">{diagnoses.length}</div>
+            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-4 sm:p-6 text-left hover:shadow-md transition-shadow">
+              <div className="text-3xl sm:text-4xl font-serif text-primary">{diagnoses.length}</div>
               <p className="text-sm text-muted-foreground mt-1">Total</p>
             </motion.div>
-            <motion.div variants={fadeInUp} className="glass-card rounded-xl p-5 text-center">
-              <div className="text-3xl font-serif text-accent">{completedCount}</div>
+            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-4 sm:p-6 text-left hover:shadow-md transition-shadow">
+              <div className="text-3xl sm:text-4xl font-serif text-accent">{completedCount}</div>
               <p className="text-sm text-muted-foreground mt-1">Concluídos</p>
             </motion.div>
-            <motion.div variants={fadeInUp} className="glass-card rounded-xl p-5 text-center">
-              <div className="text-3xl font-serif text-primary">{processingCount}</div>
+            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-4 sm:p-6 text-left hover:shadow-md transition-shadow">
+              <div className="text-3xl sm:text-4xl font-serif text-primary">{processingCount}</div>
               <p className="text-sm text-muted-foreground mt-1">Em andamento</p>
             </motion.div>
             <motion.div variants={fadeInUp}>
               <button
                 onClick={handleStartDiagnosis}
-                className="glass-card rounded-xl p-5 w-full h-full flex flex-col items-center justify-center hover:border-primary/50 transition-all group"
+                className="rounded-2xl border border-foreground bg-foreground p-4 sm:p-5 w-full h-full min-h-[124px] flex flex-col items-start justify-center gap-2 hover:bg-foreground/90 transition-all group text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
               >
-                <Plus className="h-7 w-7 text-primary mb-1 group-hover:scale-110 transition-transform" />
-                <span className="text-sm font-medium text-primary">Novo</span>
+                <Plus className="h-7 w-7 text-background group-hover:scale-110 transition-transform" />
+                <span className="text-sm font-semibold text-background">Novo diagnóstico</span>
               </button>
             </motion.div>
           </motion.div>
@@ -438,9 +440,9 @@ export default function Dashboard() {
             </div>
 
             {/* Filters */}
-            <div className="flex flex-wrap gap-3 mb-6">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 mb-6 rounded-2xl border border-border/70 bg-muted/25 p-3 sm:p-4">
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-                <SelectTrigger className="w-[180px]">
+                <SelectTrigger className="w-full sm:w-[190px] bg-background">
                   <Filter className="h-4 w-4 mr-2 text-muted-foreground" />
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -454,7 +456,7 @@ export default function Dashboard() {
 
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("w-[160px] justify-start text-left font-normal", !dateFrom && "text-muted-foreground")}>
+                  <Button variant="outline" className={cn("w-full sm:w-[165px] justify-start text-left font-normal bg-background", !dateFrom && "text-muted-foreground")}>
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {dateFrom ? format(dateFrom, "dd/MM/yyyy") : "Data início"}
                   </Button>
@@ -472,7 +474,7 @@ export default function Dashboard() {
 
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("w-[160px] justify-start text-left font-normal", !dateTo && "text-muted-foreground")}>
+                  <Button variant="outline" className={cn("w-full sm:w-[165px] justify-start text-left font-normal bg-background", !dateTo && "text-muted-foreground")}>
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {dateTo ? format(dateTo, "dd/MM/yyyy") : "Data fim"}
                   </Button>
@@ -504,23 +506,23 @@ export default function Dashboard() {
                     <motion.div
                       key={diagnosis.id}
                       variants={fadeInUp}
-                      className="glass-card rounded-xl p-5 flex items-center justify-between hover:border-primary/30 transition-colors cursor-pointer group"
+                      className="glass-card rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-foreground/30 hover:shadow-sm transition-all cursor-pointer group focus-within:ring-2 focus-within:ring-foreground/20"
                       onClick={() => navigate(`/diagnosis/${diagnosis.id}`)}
                       whileHover={{ x: 4 }}
                       transition={{ duration: 0.15 }}
                     >
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
                           diagnosis.status === 'completed' ? 'bg-accent/20' : 
                           diagnosis.status === 'processing' ? 'bg-primary/20' : 'bg-muted'
                         }`}>
                           {statusIcons[diagnosis.status] || statusIcons.pending}
                         </div>
-                        <div>
-                          <h4 className="font-medium">
+                        <div className="min-w-0">
+                          <h4 className="font-medium text-sm sm:text-base break-words">
                             Diagnóstico de {new Date(diagnosis.created_at).toLocaleDateString('pt-BR')}
                           </h4>
-                          <div className="flex items-center gap-3 mt-1">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-2">
                             <span className={`text-xs px-2 py-0.5 rounded-full ${
                               diagnosis.status === 'completed' ? 'bg-accent/10 text-accent' :
                               diagnosis.status === 'processing' ? 'bg-primary/10 text-primary' :
@@ -538,12 +540,12 @@ export default function Dashboard() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                          className="opacity-100 sm:opacity-60 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0"
                           onClick={(e) => handleDelete(e, diagnosis.id)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
-                        <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                        <ArrowRight className="h-5 w-5 hidden sm:block text-muted-foreground group-hover:text-primary transition-colors" />
                       </div>
                     </motion.div>
                   ))}
