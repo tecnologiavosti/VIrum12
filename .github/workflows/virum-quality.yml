@@ -20,3 +20,15 @@ jobs:
         run: npx tsc --noEmit -p tsconfig.app.json
       - name: Build VIRUM
         run: npm run build
+      - name: Empacotar dist da VIRUM
+        run: |
+          test -f dist/index.html
+          cd dist
+          zip -q -r "../virum-dist.zip" .
+      - name: Publicar dist para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: virum-dist-pronta-para-hospedagem
+          path: virum-dist.zip
+          if-no-files-found: error
+          retention-days: 30
