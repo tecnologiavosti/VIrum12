@@ -43,6 +43,7 @@ const SECTION_COLUMN: Record<SectionName, string> = {
 
 const SELECT_COLUMNS = `
   id,
+  user_id,
   questionnaire,
   body_analysis,
   strategy_analysis,
@@ -1718,6 +1719,22 @@ Deno.serve(async (req) => {
 
 
   try {
+    // Never use service-role access to process a diagnosis before checking
+    // both the caller's Supabase session and ownership of the record.
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return jsonResponse({ success: false, error: "Sessão necessária." }, 401);
+    }
+    const token = authorization.slice("Bearer ".length).trim();
+    if (!token) {
+      return jsonResponse({ success: false, error: "Sessão necessária." }, 401);
+    }
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData?.user?.id) {
+      return jsonResponse({ success: false, error: "Sessão inválida ou expirada." }, 401);
+    }
+    const requesterId = userData.user.id;
+
     const body = await req
       .json()
       .catch(() => ({}));
@@ -1737,6 +1754,22 @@ Deno.serve(async (req) => {
 
     const diagnosis =
       await getDiagnosis(diagnosisId);
+    if (diagnosis.user_id !== requesterId) {
+      return jsonResponse({ success: false, error: "Diagnóstico não pertence a este usuário." }, 403);
+    }
+
+    if (diagnosis.status !== "completed") {
+      const { data: access, error: accessError } = await supabase.rpc("get_user_plan_access", {
+        _user_id: requesterId,
+      });
+      if (accessError) {
+        console.error("[process-diagnosis] failed to validate plan access", accessError.message);
+        return jsonResponse({ success: false, error: "Não foi possível verificar o seu plano." }, 503);
+      }
+      if (!access?.is_admin && !access?.has_subscription) {
+        return jsonResponse({ success: false, error: "Assinatura ativa necessária para gerar o diagnóstico." }, 403);
+      }
+    }
 
     const questionnaire =
       diagnosis.questionnaire ||
