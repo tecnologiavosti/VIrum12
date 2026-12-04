@@ -879,7 +879,7 @@ export default function DiagnosisResult() {
       await new Promise(r => setTimeout(r, 150));
 
       const rootRect = root.getBoundingClientRect();
-      const atomicEls = Array.from(root.querySelectorAll<HTMLElement>('.vr-card-item, .vr-cover, .vr-photo'));
+      const atomicEls = Array.from(root.querySelectorAll<HTMLElement>('.vr-card-item, .vr-cover, .vr-photo, [data-pdf-atomic="true"], figure, figcaption, .vr-card-img'));
       const atomicBounds = atomicEls.map(el => {
         const r = el.getBoundingClientRect();
         return { top: r.top - rootRect.top, bottom: r.bottom - rootRect.top };
@@ -936,7 +936,7 @@ export default function DiagnosisResult() {
       const pageHmm = pdf.internal.pageSize.getHeight();
       const MARGIN = 15;
       const contentWmm = pageWmm - MARGIN * 2;
-      const contentHmm = pageHmm - MARGIN * 2;
+      const contentHmm = pageHmm - MARGIN - 18; // Reserve a separate footer area below the dossier content.
       const pxPerMm = canvas.width / contentWmm;
       const pageHpx = Math.floor(contentHmm * pxPerMm);
       const atomicCuts = atomicBounds.map(b => ({ top: Math.round(b.top * SCALE), bottom: Math.round(b.bottom * SCALE) }));
@@ -991,8 +991,11 @@ export default function DiagnosisResult() {
         const naturalEnd = Math.min(offsetPx + pageHpx, canvas.height);
         if (naturalEnd >= canvas.height) return canvas.height - offsetPx;
         let desiredEnd = naturalEnd;
-        const crossedAtomic = atomicCuts.find(c => c.top < desiredEnd && c.bottom > desiredEnd);
-        if (crossedAtomic && crossedAtomic.top > offsetPx + minSlicePx && crossedAtomic.bottom - crossedAtomic.top <= pageHpx) {
+        // Choose the closest preceding boundary, never splitting a figure and its caption.
+        const crossedAtomic = atomicCuts
+          .filter(c => c.top < desiredEnd && c.bottom > desiredEnd && c.bottom - c.top <= pageHpx)
+          .sort((a, b) => b.top - a.top)[0];
+        if (crossedAtomic && crossedAtomic.top > offsetPx + minSlicePx) {
           desiredEnd = crossedAtomic.top;
         }
         const quietCut = findQuietCut(offsetPx, desiredEnd);
