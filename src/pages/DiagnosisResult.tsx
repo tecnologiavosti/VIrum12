@@ -909,121 +909,75 @@ export default function DiagnosisResult() {
         return bounds;
       }).filter(b => b.bottom > b.top);
 
+      // Capture each A4 page individually instead of one giant canvas.
+      // Long dossiers can exceed the browser's 32,767px canvas limit.
       const SCALE = 1.5;
-      const canvas = await html2canvas(root, {
-        scale: SCALE,
-        backgroundColor: '#ffffff',
-        useCORS: true,
-        logging: false,
-        width: A4_W,
-        height: root.scrollHeight,
-        windowWidth: A4_W,
-        windowHeight: root.scrollHeight,
-      });
-      document.body.removeChild(host);
-
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-      try {
-        pdf.setProperties({
-          title: 'Dossiê VIRUM — Perfil de Estilo Pessoal',
-          subject: 'Diagnóstico de Imagem Pessoal com IA',
-          author: 'VIRUM',
-          creator: 'VIRUM Dossier Generator',
-          keywords: 'VIRUM, diagnóstico, estilo, imagem pessoal, dossiê',
-        });
-      } catch { /* best-effort */ }
+      pdf.setProperties({
+        title: 'Dossiê VIRUM — Perfil de Estilo Pessoal',
+        subject: 'Diagnóstico de Imagem Pessoal com IA',
+        author: 'VIRUM',
+        creator: 'VIRUM Dossier Generator',
+        keywords: 'VIRUM, diagnóstico, estilo, imagem pessoal, dossiê',
+      });
       const pageWmm = pdf.internal.pageSize.getWidth();
       const pageHmm = pdf.internal.pageSize.getHeight();
       const MARGIN = 15;
       const contentWmm = pageWmm - MARGIN * 2;
-      const contentHmm = pageHmm - MARGIN - 18; // Reserve a separate footer area below the dossier content.
-      const pxPerMm = canvas.width / contentWmm;
+      const contentHmm = pageHmm - MARGIN - 18;
+      const pxPerMm = (A4_W * SCALE) / contentWmm;
       const pageHpx = Math.floor(contentHmm * pxPerMm);
-      const atomicCuts = atomicBounds.map(b => ({ top: Math.round(b.top * SCALE), bottom: Math.round(b.bottom * SCALE) }));
-      const textCuts = textBounds.map(b => ({ top: Math.round(b.top * SCALE), bottom: Math.round(b.bottom * SCALE) }));
-      const sourceCtx = canvas.getContext('2d', { willReadFrequently: true });
-      const sampleStepX = Math.max(4, Math.floor(canvas.width / 180));
-      const quietBandPx = Math.max(8, Math.round(6 * SCALE));
+      const totalHeightPx = Math.ceil(root.scrollHeight * SCALE);
+      const atomicCuts = atomicBounds.map(b => ({
+        top: Math.round(b.top * SCALE), bottom: Math.round(b.bottom * SCALE),
+      }));
+      const textCuts = textBounds.map(b => ({
+        top: Math.round(b.top * SCALE), bottom: Math.round(b.bottom * SCALE),
+      }));
       const minSlicePx = Math.round(42 * SCALE);
-      const searchBackPx = Math.round(300 * SCALE);
-
-      const isQuietRow = (y: number) => {
-        if (!sourceCtx || y <= 0 || y >= canvas.height) return false;
-        const row = sourceCtx.getImageData(0, y, canvas.width, 1).data;
-        let samples = 0, minLum = 255, maxLum = 0, dark = 0, light = 0;
-        for (let x = 0; x < canvas.width; x += sampleStepX) {
-          const i = x * 4;
-          if (row[i + 3] < 10) continue;
-          const lum = row[i] * 0.2126 + row[i + 1] * 0.7152 + row[i + 2] * 0.0722;
-          minLum = Math.min(minLum, lum); maxLum = Math.max(maxLum, lum);
-          if (lum < 120) dark += 1;
-          if (lum > 165) light += 1;
-          samples += 1;
-        }
-        if (!samples) return true;
-        return (maxLum - minLum) < 18 || dark / samples < 0.012 || light / samples < 0.012;
-      };
-      const isQuietBand = (y: number) => {
-        let quietRows = 0, checked = 0;
-        const start = Math.max(1, y - Math.floor(quietBandPx / 2));
-        const end = Math.min(canvas.height - 1, y + Math.floor(quietBandPx / 2));
-        for (let row = start; row <= end; row += 2) {
-          checked += 1;
-          if (isQuietRow(row)) quietRows += 1;
-        }
-        return checked > 0 && quietRows / checked >= 0.78;
-      };
-      const isInsideProtectedContent = (y: number) => {
-        const padding = Math.round(4 * SCALE);
-        return textCuts.some(c => y > c.top - padding && y < c.bottom + padding)
-          || atomicCuts.some(c => y > c.top - padding && y < c.bottom + padding);
-      };
-      const findQuietCut = (offsetPx: number, desiredEndPx: number) => {
-        const minEndPx = offsetPx + minSlicePx;
-        const searchStart = Math.min(desiredEndPx, canvas.height - 1);
-        const searchEnd = Math.max(minEndPx, searchStart - searchBackPx);
-        for (let y = searchStart; y >= searchEnd; y -= 2) {
-          if (!isInsideProtectedContent(y) && isQuietBand(y)) return y;
-        }
-        return null;
-      };
-      const getSafeSliceHeight = (offsetPx: number) => {
-        const naturalEnd = Math.min(offsetPx + pageHpx, canvas.height);
-        if (naturalEnd >= canvas.height) return canvas.height - offsetPx;
-        let desiredEnd = naturalEnd;
-        // Choose the closest preceding boundary, never splitting a figure and its caption.
+      const getSafeSliceHeight = (startPx: number) => {
+        const naturalEnd = Math.min(startPx + pageHpx, totalHeightPx);
+        if (naturalEnd >= totalHeightPx) return totalHeightPx - startPx;
         const crossedAtomic = atomicCuts
-          .filter(c => c.top < desiredEnd && c.bottom > desiredEnd && c.bottom - c.top <= pageHpx)
+          .filter(b => b.top < naturalEnd && b.bottom > naturalEnd
+            && b.top > startPx + minSlicePx && b.bottom - b.top <= pageHpx)
           .sort((a, b) => b.top - a.top)[0];
-        if (crossedAtomic && crossedAtomic.top > offsetPx + minSlicePx) {
-          desiredEnd = crossedAtomic.top;
-        }
-        const quietCut = findQuietCut(offsetPx, desiredEnd);
-        if (quietCut && quietCut > offsetPx + minSlicePx) return quietCut - offsetPx;
+        if (crossedAtomic) return crossedAtomic.top - startPx;
         const crossedText = textCuts
-          .filter(c => c.top < desiredEnd && c.bottom > desiredEnd && c.top > offsetPx + minSlicePx && c.bottom - c.top <= pageHpx)
+          .filter(b => b.top < naturalEnd && b.bottom > naturalEnd
+            && b.top > startPx + minSlicePx && b.bottom - b.top <= pageHpx)
           .sort((a, b) => b.top - a.top)[0];
-        if (crossedText) return crossedText.top - offsetPx;
-        return desiredEnd - offsetPx;
+        return crossedText ? crossedText.top - startPx : naturalEnd - startPx;
       };
 
       let offset = 0;
       let pageIdx = 0;
-      while (offset < canvas.height) {
-        const sliceH = Math.max(1, getSafeSliceHeight(offset));
-        const slice = document.createElement('canvas');
-        slice.width = canvas.width;
-        slice.height = sliceH;
-        const ctx = slice.getContext('2d')!;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, slice.width, slice.height);
-        ctx.drawImage(canvas, 0, offset, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-        const img = slice.toDataURL('image/jpeg', 0.95);
-        if (pageIdx > 0) pdf.addPage();
-        const renderHmm = (sliceH / canvas.width) * contentWmm;
-        pdf.addImage(img, 'JPEG', MARGIN, MARGIN, contentWmm, renderHmm);
-        offset += sliceH;
-        pageIdx += 1;
+      try {
+        while (offset < totalHeightPx) {
+          const sliceH = Math.max(1, getSafeSliceHeight(offset));
+          const segment = await html2canvas(root, {
+            scale: SCALE,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            logging: false,
+            x: 0,
+            y: offset / SCALE,
+            width: A4_W,
+            height: sliceH / SCALE,
+            windowWidth: A4_W,
+            windowHeight: root.scrollHeight,
+          });
+          if (pageIdx > 0) pdf.addPage();
+          const renderHmm = (segment.height / segment.width) * contentWmm;
+          pdf.addImage(segment.toDataURL('image/jpeg', 0.91), 'JPEG',
+            MARGIN, MARGIN, contentWmm, Math.min(renderHmm, contentHmm));
+          offset += sliceH;
+          pageIdx += 1;
+          toast.loading(`Gerando dossiê VIRUM: ${Math.round(offset / totalHeightPx * 100)}%`, { id: toastId });
+        }
+      } finally {
+        // Always remove the off-screen DOM even when an image fails to render.
+        host.remove();
       }
 
       // Footer is drawn after slicing so it never overlaps dossier images or captions.
