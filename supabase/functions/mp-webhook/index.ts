@@ -122,28 +122,23 @@ Deno.serve(async (req) => {
         // Reembolsos e chargebacks exigem conciliação da cobrança vinculada ao período.
       }
     } else if (kind === 'merchant_order') {
-      // Merchant order may aggregate payments — re-fetch each payment
-      const payments = (resource.payments as Array<Record<string, unknown>>) ?? [];
-      for (const p of payments) {
-        if (p.status === 'approved') {
-          const externalRef = String(resource.external_reference ?? '');
-          const [userId, planId] = externalRef.split(':');
-          if (userId && planId) {
-            const { data: current } = await admin.from('subscriptions')
-              .select('status,expires_at,current_period_end').eq('user_id', userId).maybeSingle();
-            const until = current?.expires_at ?? current?.current_period_end;
-            if (!(current?.status === 'active' && until && new Date(until).getTime() > Date.now())) {
-              await activateSubscription(admin, userId, planId);
-            }
-          }
-        }
-      }
+      // Merchant orders duplicate payment notifications. The payment event is the
+      // only authority for plan activation, with checkout matching and payment-id dedupe.
+      // Never grant access from this aggregate notification.
+      console.info('merchant_order received; awaiting individual payment notification');
     } else if (kind === 'preapproval') {
       const externalRef = String(resource.external_reference ?? '');
       const [userId, planId] = externalRef.split(':');
       const mpStatus = String(resource.status ?? '');
       const status = mpStatus === 'authorized' ? 'active' : mpStatus === 'cancelled' ? 'canceled' : 'pending';
-      if (userId) {
+      if (userId && planId && /^[0-9a-f-]{36}$/i.test(userId) && /^[0-9a-f-]{36}$/i.test(planId)) {
+        const { data: boundSubscription, error: subscriptionError } = await admin.from('subscriptions')
+          .select('mercadopago_id').eq('user_id', userId).maybeSingle();
+        if (subscriptionError) throw subscriptionError;
+        if (!boundSubscription?.mercadopago_id || boundSubscription.mercadopago_id !== String(resource.id)) {
+          console.warn('Ignoring preapproval event without matching linked subscription');
+          return new Response('ok', { headers: corsHeaders });
+        }
         const { data: activeSub } = await admin.from('subscriptions')
           .select('status,expires_at,current_period_end').eq('user_id', userId).maybeSingle();
         const activeUntil = activeSub?.expires_at ?? activeSub?.current_period_end;
