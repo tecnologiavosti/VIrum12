@@ -150,7 +150,8 @@ export function PricingSection() {
     try {
       const { data, error } = await invokeAuthenticatedFunction<{ init_point?: string; free?: boolean; activated?: boolean; error?: string; external_reference?: string; pix?: {code:string;image:string;expiresAt?:string} }>('create-checkout', {
         plan_id: plan.id, coupon_code: coupon,
-        ...(method === 'pix' ? { pix_cpf: cpfDigits, checkout_id: checkoutAttempt.current } : {}),
+        checkout_id: checkoutAttempt.current,
+        ...(method === 'pix' ? { pix_cpf: cpfDigits } : {}),
         success_url: `${window.location.origin}/payment-success`,
         failure_url: `${window.location.origin}/payment-failed`,
         pending_url: `${window.location.origin}/payment-success?status=pending`,
