@@ -57,24 +57,24 @@ function PlanCard({ plan, popular, checkoutBusy, onCheckout }: {
   const features = Array.isArray(plan.features) ? plan.features.filter((feature): feature is string => typeof feature === 'string') : [];
   const discounted = preview?.valid === true;
   return (
-    <article className={`relative rounded-2xl p-8 flex flex-col border ${popular ? 'bg-black text-white border-black' : 'bg-white text-black border-black/20'}`} style={{ fontFamily: "'Montserrat', sans-serif" }}>
+    <article className={`relative rounded-2xl p-5 sm:p-8 flex flex-col border ${popular ? 'bg-black text-white border-black' : 'bg-white text-black border-black/20'}`} style={{ fontFamily: "'Montserrat', sans-serif" }}>
       {popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-neutral-900 text-white text-[10px] tracking-[0.25em] uppercase px-4 py-1.5 border border-white/20 rounded-full">Mais Popular</div>}
       <h3 className="text-2xl md:text-3xl mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>{plan.name}</h3>
       <p className={`text-sm leading-relaxed mb-6 ${popular ? 'text-white/70' : 'text-neutral-600'}`}>{plan.description}</p>
       <div className="mb-6" aria-live="polite">
         {discounted && <p className={`text-sm line-through ${popular ? 'text-white/60' : 'text-neutral-500'}`}>{brl(plan.price_cents)}/mês</p>}
-        <span className="text-4xl font-light">{brl(discounted ? preview.final_cents! : plan.price_cents)}/mês</span>
+        <span className="text-3xl sm:text-4xl font-light tracking-tight break-words">{brl(discounted ? preview.final_cents! : plan.price_cents)}/mês</span>
         <p className={`text-xs mt-2 ${popular ? 'text-white/60' : 'text-neutral-500'}`}>Cancele quando quiser. Sem fidelidade.</p>
       </div>
       <ul className="space-y-3 mb-8 flex-1">
         {features.map((feature, i) => <li key={`${feature}-${i}`} className="flex items-start gap-3 text-sm"><Check className={`h-4 w-4 mt-0.5 flex-shrink-0 ${popular ? 'text-white' : 'text-black'}`} strokeWidth={2.5} /><span className={popular ? 'text-white/90' : 'text-neutral-800'}>{feature}</span></li>)}
       </ul>
       <form className="mb-6" onSubmit={(event) => { event.preventDefault(); void applyCoupon(); }}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col min-[400px]:flex-row items-stretch min-[400px]:items-center gap-2">
           <label htmlFor={`coupon-${plan.id}`} className="sr-only">Cupom de desconto para {plan.name}</label>
           <Input id={`coupon-${plan.id}`} value={code} placeholder="Cupom de desconto" maxLength={40} autoComplete="off" className={`min-w-0 bg-transparent uppercase text-sm placeholder:normal-case ${popular ? 'border-white/30 text-white placeholder:text-white/60' : 'border-black/20 text-black'}`} disabled={checkoutBusy}
             onChange={(event) => { ++requestId.current; setCode(event.target.value.toUpperCase()); setPreview(null); setChecking(false); }} />
-          <Button type="submit" variant="outline" className="rounded-full bg-neutral-100 text-neutral-800 shrink-0" disabled={checking || checkoutBusy || !code.trim()}>{checking ? 'Validando...' : 'Aplicar'}</Button>
+          <Button type="submit" variant="outline" className="rounded-xl bg-neutral-100 text-neutral-800 shrink-0" disabled={checking || checkoutBusy || !code.trim()}>{checking ? 'Validando...' : 'Aplicar'}</Button>
         </div>
         <div aria-live="polite" className="mt-2 text-xs">
           {discounted && <p className={popular ? 'text-green-300' : 'text-green-700'}>Cupom aplicado! Você pagará {brl(preview.final_cents!)} neste checkout.</p>}
@@ -192,7 +192,7 @@ export function PricingSection() {
           : <div className="max-w-6xl mx-auto grid gap-6 md:gap-8 sm:grid-cols-2 lg:grid-cols-3">{plans.map((plan, index) => <motion.div key={plan.id} className="flex flex-col [&>article]:flex-1" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: index * 0.1, duration: 0.5 }}><PlanCard plan={plan} popular={index === 1} checkoutBusy={checkoutBusy} onCheckout={choosePlan} /></motion.div>)}</div>}
       </div>
       <Dialog open={!!selectedPlan} onOpenChange={(open) => { if (!open && !checkoutBusy) setSelectedPlan(null); }}>
-        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[min(90dvh,800px)] overflow-y-auto rounded-2xl p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Finalizar assinatura VIRUM</DialogTitle>
             <DialogDescription>{selectedPlan?.name} — escolha como deseja pagar.</DialogDescription>
@@ -217,7 +217,7 @@ export function PricingSection() {
               {pixConfirmed ? (
                 <p className="font-semibold text-emerald-600">Pagamento confirmado! Seu acesso está disponível.</p>
               ) : <p className="text-sm text-muted-foreground">Aguardando pagamento. O acesso será ativado automaticamente após a aprovação.</p>}
-              <img className="mx-auto w-56 h-56 object-contain" alt="QR Code para pagar assinatura VIRUM via Pix"
+              <img className="mx-auto w-48 h-48 sm:w-56 sm:h-56 max-w-full object-contain" alt="QR Code para pagar assinatura VIRUM via Pix"
                 src={`data:image/png;base64,${pix.image}`} />
               <Label htmlFor="virum-pix-code">Pix copia e cola</Label>
               <Input id="virum-pix-code" readOnly value={pix.code} onFocus={e => e.target.select()} />
