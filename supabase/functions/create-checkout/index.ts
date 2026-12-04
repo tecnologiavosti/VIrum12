@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     const userId = claims.claims.sub as string;
     const userEmail = (claims.claims.email as string) || 'user@virum.com';
 
-    const { plan_id, success_url, failure_url, pending_url, coupon_code } = await req.json();
+    const { plan_id, success_url, failure_url, pending_url, coupon_code, pix_cpf, checkout_id } = await req.json();
     if (!plan_id) {
       return new Response(JSON.stringify({ error: 'plan_id required' }), { status: 400, headers: corsHeaders });
     }
@@ -76,7 +76,12 @@ Deno.serve(async (req) => {
     if (!mpToken) throw new Error('MP token not configured');
 
     const origin = req.headers.get('origin') ?? 'https://virum.com.br';
-    const externalReference = `${userId}:${plan.id}:${crypto.randomUUID()}`;
+    const isPix = pix_cpf !== undefined;
+    if (isPix && (typeof pix_cpf !== 'string' || !/^\d{11}$/.test(pix_cpf) ||
+      typeof checkout_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkout_id))) {
+      return new Response(JSON.stringify({ error: 'Informe CPF válido para o Pix.' }), { status: 400, headers: corsHeaders });
+    }
+    const externalReference = `${userId}:${plan.id}:${isPix ? checkout_id : crypto.randomUUID()}`;
     const amount = Number((finalCents / 100).toFixed(2));
 
     // A URL de webhook precisa ser pública: SUPABASE_URL pode apontar para
@@ -86,6 +91,41 @@ Deno.serve(async (req) => {
     if (publicWebhookUrl.protocol !== 'https:' ||
         ['localhost', '127.0.0.1', 'api-gw', 'supabase-envoy'].includes(publicWebhookUrl.hostname)) {
       throw new Error('Configure SUPABASE_PUBLIC_URL com a URL HTTPS pública do Supabase da Virum');
+    }
+
+    if (isPix) {
+      if (finalCents <= 0) return new Response(JSON.stringify({ error: 'Cupom de 100% requer ativação gratuita.' }), { status: 400, headers: corsHeaders });
+      const { data: existing, error: lookupError } = await admin.from('payment_events')
+        .select('id').eq('user_id', userId).eq('provider_event_id', externalReference)
+        .eq('event_type', 'checkout_created').maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing) {
+        const { error: eventError } = await admin.from('payment_events').insert({
+          user_id: userId, event_type: 'checkout_created', provider_event_id: externalReference,
+          payload: { external_reference: externalReference, plan_id: plan.id, amount_cents: finalCents, original_cents: plan.price_cents, discount_cents: discountCents, coupon_code: couponCode, coupon_id: couponId },
+        });
+        if (eventError) throw eventError;
+      }
+      const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mpToken}`, 'X-Idempotency-Key': checkout_id },
+        body: JSON.stringify({
+          transaction_amount: amount, description: `VIRUM - ${plan.name}`,
+          payment_method_id: 'pix', payer: { email: userEmail, identification: { type: 'CPF', number: pix_cpf } },
+          external_reference: externalReference, notification_url: publicWebhookUrl.toString(),
+        }),
+      });
+      const payment = await mpRes.json();
+      const qr = payment.point_of_interaction?.transaction_data;
+      if (!mpRes.ok || typeof qr?.qr_code !== 'string' || typeof qr?.qr_code_base64 !== 'string') {
+        console.error('Falha ao criar Pix VIRUM', mpRes.status, payment.error);
+        return new Response(JSON.stringify({ error: 'Não foi possível gerar o Pix.' }), { status: 502, headers: corsHeaders });
+      }
+      return new Response(JSON.stringify({
+        external_reference: externalReference,
+        pix: { code: qr.qr_code, image: qr.qr_code_base64, expiresAt: payment.date_of_expiration },
+        final_cents: finalCents,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     const prefBody = {
@@ -121,7 +161,11 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: 'mp_error', detail: mpData }), { status: 502, headers: corsHeaders });
     }
 
-    await admin.from('subscriptions').upsert(
+    const { data: existingSubscription } = await admin.from('subscriptions')
+      .select('status,expires_at,current_period_end').eq('user_id', userId).maybeSingle();
+    const expiration = existingSubscription?.expires_at ?? existingSubscription?.current_period_end;
+    if (!(existingSubscription?.status === 'active' && expiration && new Date(expiration).getTime() > Date.now())) {
+      await admin.from('subscriptions').upsert(
       {
         user_id: userId,
         plan_id: plan.id,
@@ -132,6 +176,7 @@ Deno.serve(async (req) => {
       },
       { onConflict: 'user_id' as never },
     );
+    }
 
     await admin.from('payment_events').insert({
       user_id: userId,
