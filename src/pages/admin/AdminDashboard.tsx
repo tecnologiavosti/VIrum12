@@ -28,7 +28,7 @@ interface SeriesPoint { date: string; users: number; revenue: number; }
 const BRL = (cents: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((cents || 0) / 100);
 
-const COLORS = ['#C6A74E', '#8B6F2E', '#E8C97A', '#6B7280'];
+const COLORS = ['#171717', '#525252', '#A3A3A3', '#D4D4D4'];
 
 interface PlanOverview { plan_id: string; name: string; price_cents: number; subscribers: number; revenue_cents: number; conversion_rate: number }
 
@@ -60,7 +60,7 @@ export default function AdminDashboard() {
   useEffect(() => { load(); }, []);
 
   const kpis = [
-    { label: 'Receita Total', value: BRL(fin?.total_revenue_cents || 0), icon: DollarSign, accent: 'text-emerald-400' },
+    { label: 'Receita Total', value: BRL(fin?.total_revenue_cents || 0), icon: DollarSign, accent: 'text-foreground' },
     { label: 'MRR', value: BRL(fin?.mrr_cents || 0), icon: TrendingUp, accent: 'text-primary' },
     { label: 'ARR', value: BRL(fin?.arr_cents || 0), icon: TrendingUp, accent: 'text-primary' },
     { label: 'Receita do Mês', value: BRL(fin?.monthly_revenue_cents || 0), icon: Activity, accent: 'text-emerald-400' },
@@ -87,14 +87,14 @@ export default function AdminDashboard() {
       </div>
 
       {/* KPIs grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
         {kpis.map((k) => (
-          <div key={k.label} className="glass-card rounded-2xl p-4 md:p-5 hover:border-primary/30 transition">
+          <div key={k.label} className="glass-card rounded-2xl p-4 sm:p-5 hover:border-foreground/25 hover:shadow-sm transition-all min-w-0">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs text-muted-foreground uppercase tracking-wider">{k.label}</span>
+              <span className="text-[11px] text-muted-foreground uppercase tracking-wider">{k.label}</span>
               <k.icon className={`h-4 w-4 ${k.accent}`} />
             </div>
-            <div className="font-serif text-2xl md:text-3xl text-foreground truncate">{k.value}</div>
+            <div className="font-serif text-xl sm:text-2xl lg:text-3xl text-foreground break-words tabular-nums">{k.value}</div>
           </div>
         ))}
       </div>
@@ -131,8 +131,8 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="glass-card rounded-2xl p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="glass-card rounded-2xl p-4 sm:p-6 min-w-0">
           <h3 className="font-serif text-lg mb-4">Novos usuários (30 dias)</h3>
           <ResponsiveContainer width="100%" height={260}>
             <AreaChart data={series}>
