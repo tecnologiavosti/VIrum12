@@ -72,7 +72,7 @@ export function PhysicalDataStep({ questionnaire, setQuestionnaire }: Props) {
   const safeQuestionnaire = questionnaire ?? (EMPTY_QUESTIONNAIRE as QuestionnaireData);
 
   const set = (patch: Partial<QuestionnaireData>) =>
-    setQuestionnaire((prev) => ({ ...(prev ?? EMPTY_QUESTIONNAIRE), ...patch }));
+    setQuestionnaire((prev) => ({ ...(prev ?? (EMPTY_QUESTIONNAIRE as QuestionnaireData)), ...patch }));
 
   return (
     <div className="space-y-4 md:space-y-6">
