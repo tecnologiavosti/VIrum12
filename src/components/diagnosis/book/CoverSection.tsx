@@ -22,18 +22,18 @@ export function CoverSection({ d }: { d: DiagnosisRecord }) {
 
   // Visual composition for premium presentation
   return (
-    <section id="capa" data-chapter-id="capa" className="scroll-mt-24 pt-8 pb-16 border-b border-border">
+    <section id="capa" data-chapter-id="capa" className="scroll-mt-28 pt-6 sm:pt-10 pb-12 sm:pb-16 border-b border-border/70">
       <div className="flex flex-col items-start">
         <p className="font-serif text-xs tracking-[0.4em] text-muted-foreground uppercase">VIRUM · RELATÓRIO #{reportId}</p>
         
-        <h1 className="mt-8 font-serif text-4xl md:text-6xl text-foreground leading-tight tracking-tight uppercase">
+        <h1 className="mt-7 sm:mt-10 font-serif text-3xl sm:text-4xl lg:text-6xl text-foreground leading-tight tracking-tight uppercase break-words">
           {name ? `Perfil de ${name}` : 'Seu perfil de imagem'}
         </h1>
         {date && <p className="mt-4 text-sm font-sans tracking-widest text-muted-foreground uppercase">{date}</p>}
 
         {/* Fotos reais enviadas pelo cliente — frente, lateral, costas e rosto */}
         {photos.length > 0 && (
-          <div className="mt-12 w-full grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+          <div className="mt-9 sm:mt-12 w-full grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
             {photos.map(([label, url]) => (
               <figure
                 key={label}
@@ -55,8 +55,8 @@ export function CoverSection({ d }: { d: DiagnosisRecord }) {
         )}
 
 
-        <div className="mt-16 max-w-xl">
-          <p className="font-serif text-lg md:text-xl text-foreground leading-relaxed text-justify hyphens-auto">
+        <div className="mt-10 sm:mt-14 max-w-2xl border-l-2 border-foreground/30 pl-4 sm:pl-6">
+          <p className="font-serif text-base sm:text-lg lg:text-xl text-foreground leading-relaxed text-left sm:text-justify hyphens-auto">
             {opening}
           </p>
         </div>
