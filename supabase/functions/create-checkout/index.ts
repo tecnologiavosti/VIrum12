@@ -83,6 +83,21 @@ Deno.serve(async (req) => {
       couponCode = v.code ?? coupon_code;
     }
 
+    // Full-discount coupons never create a zero-value Mercado Pago charge.
+    // The database locks the coupon and records usage atomically.
+    if (finalCents === 0 && couponCode) {
+      const { data: activation, error: activationError } = await admin.rpc('redeem_virum_free_coupon', {
+        _user_id: userId, _plan_id: plan.id, _code: couponCode,
+        _reference: `free:${userId}:${plan.id}:${crypto.randomUUID()}`,
+      });
+      if (activationError || !activation?.activated) {
+        return new Response(JSON.stringify({ error: activationError?.message || 'Não foi possível ativar o plano gratuito.' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ free: true, activated: true, final_cents: 0 }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     const mpToken = await getMpToken(admin);
     if (!mpToken) throw new Error('MP token not configured');
 
