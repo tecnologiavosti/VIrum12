@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check, Copy, CreditCard, QrCode } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -95,6 +97,29 @@ export function PricingSection() {
   const [loadError, setLoadError] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const checkoutLock = useRef(false);
+  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [selectedCoupon, setSelectedCoupon] = useState<string | undefined>();
+  const [pixCpf, setPixCpf] = useState('');
+  const [pix, setPix] = useState<{ code: string; image: string; expiresAt?: string } | null>(null);
+  const [pixReference, setPixReference] = useState('');
+  const [pixConfirmed, setPixConfirmed] = useState(false);
+  const checkoutAttempt = useRef('');
+  const cpfDigits = pixCpf.replace(/\D/g, '');
+  useEffect(() => {
+    if (!pixReference || !user || pixConfirmed) return;
+    let disposed = false;
+    const check = async () => {
+      const { data, error } = await supabase.from('payments').select('status')
+        .eq('user_id', user.id).eq('external_reference', pixReference).maybeSingle();
+      if (!disposed && !error && (data?.status === 'approved' || data?.status === 'paid')) {
+        setPixConfirmed(true);
+        toast.success('Pagamento confirmado! Seu plano está ativo.');
+      }
+    };
+    void check();
+    const interval = window.setInterval(() => void check(), 4000);
+    return () => { disposed = true; window.clearInterval(interval); };
+  }, [pixReference, pixConfirmed, user]);
   const loadPlans = async () => {
     setLoading(true); setLoadError(false);
     try {
@@ -104,13 +129,28 @@ export function PricingSection() {
     } catch { setLoadError(true); } finally { setLoading(false); }
   };
   useEffect(() => { void loadPlans(); }, []);
-  const checkout = async (plan: Plan, coupon?: string) => {
+  const choosePlan = async (plan: Plan, coupon?: string) => {
+    if (!user) { navigate('/auth?mode=signup'); return; }
+    setSelectedPlan(plan);
+    setSelectedCoupon(coupon);
+    setPixCpf('');
+    setPix(null);
+    setPixReference('');
+    setPixConfirmed(false);
+    checkoutAttempt.current = crypto.randomUUID();
+  };
+  const checkout = async (plan: Plan, coupon?: string, method: 'card' | 'pix' = 'card') => {
+    if (method === 'pix' && cpfDigits.length !== 11) {
+      toast.error('Informe o CPF com 11 dígitos.');
+      return;
+    }
     if (!user) { navigate('/auth?mode=signup'); return; }
     if (checkoutLock.current) return;
     checkoutLock.current = true; setCheckoutBusy(true);
     try {
-      const { data, error } = await invokeAuthenticatedFunction<{ init_point?: string; free?: boolean; activated?: boolean; error?: string }>('create-checkout', {
+      const { data, error } = await invokeAuthenticatedFunction<{ init_point?: string; free?: boolean; activated?: boolean; error?: string; external_reference?: string; pix?: {code:string;image:string;expiresAt?:string} }>('create-checkout', {
         plan_id: plan.id, coupon_code: coupon,
+        ...(method === 'pix' ? { pix_cpf: cpfDigits, checkout_id: checkoutAttempt.current } : {}),
         success_url: `${window.location.origin}/payment-success`,
         failure_url: `${window.location.origin}/payment-failed`,
         pending_url: `${window.location.origin}/payment-success?status=pending`,
@@ -124,6 +164,12 @@ export function PricingSection() {
         throw new Error(message);
       }
       if (data?.free || data?.activated) { navigate('/account'); return; }
+      if (method === 'pix') {
+        if (!data?.pix?.code || !data?.pix?.image || !data.external_reference) throw new Error('Não foi possível obter o QR Code do Pix.');
+        setPix(data.pix);
+        setPixReference(data.external_reference);
+        return;
+      }
       if (!data?.init_point) throw new Error('Checkout indisponível. Tente novamente.');
       const target = new URL(data.init_point);
       if (target.protocol !== 'https:') throw new Error('URL de pagamento inválida.');
@@ -142,8 +188,47 @@ export function PricingSection() {
         {loading ? <p role="status" className="text-center text-neutral-500">Carregando planos...</p>
           : loadError ? <div className="text-center"><p role="alert">Não foi possível carregar os planos.</p><Button onClick={() => void loadPlans()} variant="outline" className="mt-4">Tentar novamente</Button></div>
           : plans.length === 0 ? <p className="text-center">Nenhum plano disponível no momento.</p>
-          : <div className="max-w-6xl mx-auto grid gap-6 md:gap-8 sm:grid-cols-2 lg:grid-cols-3">{plans.map((plan, index) => <motion.div key={plan.id} className="flex flex-col [&>article]:flex-1" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: index * 0.1, duration: 0.5 }}><PlanCard plan={plan} popular={index === 1} checkoutBusy={checkoutBusy} onCheckout={checkout} /></motion.div>)}</div>}
+          : <div className="max-w-6xl mx-auto grid gap-6 md:gap-8 sm:grid-cols-2 lg:grid-cols-3">{plans.map((plan, index) => <motion.div key={plan.id} className="flex flex-col [&>article]:flex-1" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: index * 0.1, duration: 0.5 }}><PlanCard plan={plan} popular={index === 1} checkoutBusy={checkoutBusy} onCheckout={choosePlan} /></motion.div>)}</div>}
       </div>
+      <Dialog open={!!selectedPlan} onOpenChange={(open) => { if (!open && !checkoutBusy) setSelectedPlan(null); }}>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Finalizar assinatura VIRUM</DialogTitle>
+            <DialogDescription>{selectedPlan?.name} — escolha como deseja pagar.</DialogDescription>
+          </DialogHeader>
+          {!pix ? (
+            <div className="space-y-4">
+              <Button className="w-full gap-2" disabled={checkoutBusy} onClick={() => selectedPlan && void checkout(selectedPlan, selectedCoupon, 'card')}>
+                <CreditCard className="h-4 w-4" /> Pagar com cartão (Mercado Pago)
+              </Button>
+              <div className="border-t border-border pt-4 space-y-3">
+                <Label htmlFor="virum-pix-cpf">CPF do pagador para gerar o Pix</Label>
+                <Input id="virum-pix-cpf" inputMode="numeric" autoComplete="off" maxLength={14} placeholder="000.000.000-00"
+                  value={pixCpf} onChange={(e) => setPixCpf(e.target.value.replace(/[^0-9.-]/g, '').slice(0, 14))} />
+                <Button variant="outline" className="w-full gap-2" disabled={checkoutBusy || cpfDigits.length !== 11}
+                  onClick={() => selectedPlan && void checkout(selectedPlan, selectedCoupon, 'pix')}>
+                  <QrCode className="h-4 w-4" /> {checkoutBusy ? 'Gerando Pix...' : 'Gerar QR Code Pix'}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 text-center" aria-live="polite">
+              {pixConfirmed ? (
+                <p className="font-semibold text-emerald-600">Pagamento confirmado! Seu acesso está disponível.</p>
+              ) : <p className="text-sm text-muted-foreground">Aguardando pagamento. O acesso será ativado automaticamente após a aprovação.</p>}
+              <img className="mx-auto w-56 h-56 object-contain" alt="QR Code para pagar assinatura VIRUM via Pix"
+                src={`data:image/png;base64,${pix.image}`} />
+              <Label htmlFor="virum-pix-code">Pix copia e cola</Label>
+              <Input id="virum-pix-code" readOnly value={pix.code} onFocus={e => e.target.select()} />
+              <Button className="w-full gap-2" variant="outline" onClick={() => {
+                void navigator.clipboard.writeText(pix.code).then(() => toast.success('Código Pix copiado!')).catch(() => toast.error('Selecione e copie o código manualmente.'));
+              }}><Copy className="h-4 w-4" /> Copiar código Pix</Button>
+              {pix.expiresAt && <p className="text-xs text-muted-foreground">Válido até {new Date(pix.expiresAt).toLocaleString('pt-BR')}</p>}
+              {pixConfirmed && <Button className="w-full" onClick={() => navigate('/account')}>Acessar meu plano</Button>}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
