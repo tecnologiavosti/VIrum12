@@ -103,19 +103,19 @@ export function BookLayout({ diagnosis }: { diagnosis: DiagnosisRecord }) {
   };
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div className="lg:hidden sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 sm:-mx-6 mb-4 border-b border-border bg-background/95 backdrop-blur">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2 px-4 sm:px-6 py-3 text-sm font-sans text-foreground"
+              className="flex w-full items-center justify-between gap-2 px-4 sm:px-6 py-3.5 text-sm font-semibold text-foreground"
             >
               <Menu className="w-4 h-4" />
-              <span>Sumário</span>
+              <span>Sumário do diagnóstico</span><span className="text-xs font-normal text-muted-foreground">Ver capítulos</span>
             </button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-[300px] overflow-y-auto">
+          <SheetContent side="left" className="w-[min(340px,90vw)] overflow-y-auto">
             <SheetTitle className="sr-only">Sumário</SheetTitle>
             <div className="pt-8">
               <BookSidebar chapters={chapters} activeId={activeId} onNavigate={navigate} d={diagnosis} />
@@ -126,12 +126,12 @@ export function BookLayout({ diagnosis }: { diagnosis: DiagnosisRecord }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)] gap-6 lg:gap-8 xl:gap-10 min-w-0">
         <aside className="hidden lg:block">
-          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-4">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
             <BookSidebar chapters={chapters} activeId={activeId} onNavigate={navigate} d={diagnosis} />
           </div>
         </aside>
 
-        <article className="w-full min-w-0 max-w-3xl mx-auto overflow-wrap-anywhere" data-pdf-source="virum-book">
+        <article className="w-full min-w-0 max-w-3xl mx-auto break-words" data-pdf-source="virum-book">
           <CoverSection d={diagnosis} />
           {chapters.map((c) => {
             const img = CHAPTER_IMAGE[c.id];
