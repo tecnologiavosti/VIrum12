@@ -1024,7 +1024,7 @@ export default function DiagnosisResult() {
       }
 
       // Footer is drawn after slicing so it never overlaps dossier images or captions.
-      const totalPages = pdf.internal.getNumberOfPages();
+      const totalPages = pdf.getNumberOfPages();
       for (let page = 1; page <= totalPages; page += 1) {
         pdf.setPage(page);
         pdf.setDrawColor(220, 220, 220);
