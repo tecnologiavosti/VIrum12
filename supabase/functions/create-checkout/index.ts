@@ -50,7 +50,14 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
     }
     const userId = claims.claims.sub as string;
-    const userEmail = (claims.claims.email as string) || 'user@virum.com';
+    const { data: authUser, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !authUser.user || authUser.user.id !== userId) {
+      return new Response(JSON.stringify({ error: 'Sessão inválida. Entre novamente.' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    const userEmail = (authUser.user.email ?? '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
+      return new Response(JSON.stringify({ error: 'Cadastre um e-mail válido na sua conta antes de pagar.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     const { plan_id, success_url, failure_url, pending_url, coupon_code, pix_cpf, checkout_id } = await req.json();
     if (!plan_id) {
@@ -155,6 +162,12 @@ Deno.serve(async (req) => {
         const known = ['collector', 'payer', 'credential', 'token', 'pix', 'payment_method', 'transaction_amount', 'identification', 'idempotency', 'email', 'account', 'key', 'test', 'production'];
         const diagnostic = [payment.message, ...(Array.isArray(payment.cause) ? payment.cause.map((c: { description?: unknown }) => c.description) : [])].map(v => String(v ?? '').toLowerCase()).join(' ');
         console.error('Pix rejection categories', known.filter(word => diagnostic.includes(word)));
+        const sameAccount = /same|equal|different|igual|mesmo|diferente/.test(diagnostic) && /payer|collector|seller|email/.test(diagnostic);
+        const invalidEmail = /email/.test(diagnostic) && /invalid|format|inválid|required|missing/.test(diagnostic);
+        console.error('Pix email rejection flags', { sameAccount, invalidEmail, testAccount: /test|sandbox/.test(diagnostic) });
+        if (sameAccount || invalidEmail) {
+          return new Response(JSON.stringify({ error: sameAccount ? 'O Mercado Pago exige um pagador diferente da conta recebedora. Confira o e-mail da conta utilizada.' : 'O Mercado Pago rejeitou o e-mail do pagador. Confira o e-mail cadastrado.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
         return new Response(JSON.stringify({ error: 'Não foi possível gerar o Pix.' }), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
       return new Response(JSON.stringify({
