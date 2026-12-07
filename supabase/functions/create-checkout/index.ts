@@ -137,14 +137,14 @@ Deno.serve(async (req) => {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mpToken}`, 'X-Idempotency-Key': checkout_id },
         body: JSON.stringify({
           transaction_amount: amount, description: `VIRUM - ${plan.name}`,
-          payment_method_id: 'pix', payer: { email: userEmail, identification: { type: 'CPF', number: pix_cpf } },
+          payment_method_id: 'pix', payer: { email: userEmail, identification: { type: 'CPF', number: pix_cpf.replace(/\D/g, '') } },
           external_reference: externalReference, notification_url: publicWebhookUrl.toString(),
         }),
       });
       const payment = await mpRes.json();
       const qr = payment.point_of_interaction?.transaction_data;
       if (!mpRes.ok || typeof qr?.qr_code !== 'string' || typeof qr?.qr_code_base64 !== 'string') {
-        console.error('Falha ao criar Pix VIRUM', mpRes.status, payment.error);
+        console.error('Falha ao criar Pix VIRUM', mpRes.status, payment.error, 'cause_codes', Array.isArray(payment.cause) ? payment.cause.map((c: { code?: unknown }) => String(c.code ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)) : []);
         return new Response(JSON.stringify({ error: 'Não foi possível gerar o Pix.' }), { status: 502, headers: corsHeaders });
       }
       return new Response(JSON.stringify({
