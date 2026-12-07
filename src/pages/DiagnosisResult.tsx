@@ -550,6 +550,7 @@ export default function DiagnosisResult() {
           const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
           if (!res.ok) return null;
           const blob = await res.blob();
+          if (!/^image\/(jpeg|png|webp|gif|avif|svg\+xml)$/i.test(blob.type)) return null;
           return await new Promise<string>((resolve, reject) => {
             const fr = new FileReader();
             fr.onload = () => resolve(String(fr.result));
@@ -993,7 +994,15 @@ export default function DiagnosisResult() {
         pdf.text(`${page} / ${totalPages}`, pageWmm - MARGIN, pageHmm - 7, { align: 'right' });
       }
 
-      const pdfBlob = pdf.output('blob');
+      // Validate the generated document before offering it to the browser.
+      const bytes = new Uint8Array(pdf.output('arraybuffer'));
+      const decoder = new TextDecoder();
+      const header = decoder.decode(bytes.subarray(0, 8));
+      const trailer = decoder.decode(bytes.subarray(Math.max(0, bytes.length - 1024)));
+      if (!header.startsWith('%PDF-') || !trailer.includes('%%EOF') || pdf.getNumberOfPages() < 1) {
+        throw new Error('Documento PDF inválido.');
+      }
+      const pdfBlob = new Blob([bytes], { type: 'application/pdf' });
       const typedBlob = pdfBlob.type === 'application/pdf'
         ? pdfBlob
         : new Blob([pdfBlob], { type: 'application/pdf' });
@@ -1006,7 +1015,7 @@ export default function DiagnosisResult() {
       anchor.click();
       document.body.removeChild(anchor);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
-      toast.success('Dossiê VIRUM baixado!', { id: toastId });
+      toast.success('PDF gerado. Confira o download no navegador.', { id: toastId });
     } catch (err) {
       console.error('PDF error:', err);
       toast.error('Erro ao gerar PDF', { id: 'virum-pdf' });
