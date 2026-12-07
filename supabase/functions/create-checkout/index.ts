@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
 
     // A URL de webhook precisa ser pública: SUPABASE_URL pode apontar para
     // o gateway interno do Docker, inacessível aos servidores do Mercado Pago.
-    const publicSupabaseUrl = (Deno.env.get('SUPABASE_PUBLIC_URL') || new URL(req.url).origin).replace(/\/$/, '');
+    const publicSupabaseUrl = (Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://mhvmjgyibehthmglnxge.supabase.co').replace(/\/$/, '');
     const publicWebhookUrl = new URL('/functions/v1/mp-webhook', publicSupabaseUrl);
     if (publicWebhookUrl.protocol !== 'https:' ||
         ['localhost', '127.0.0.1', 'api-gw', 'supabase-envoy'].includes(publicWebhookUrl.hostname)) {
