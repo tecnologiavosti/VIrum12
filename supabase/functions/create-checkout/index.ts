@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       if (finalCents <= 0) return new Response(JSON.stringify({ error: 'Cupom de 100% requer ativação gratuita.' }), { status: 400, headers: corsHeaders });
       const { data: existing, error: lookupError } = await admin.from('payment_events')
         .select('id').eq('user_id', userId).eq('provider_event_id', externalReference)
-        .eq('event_type', 'checkout_created').maybeSingle();
+        .eq('event_type', 'checkout_created').limit(1).maybeSingle();
       if (lookupError) throw lookupError;
       if (!existing) {
         const { error: eventError } = await admin.from('payment_events').insert({
@@ -134,18 +134,28 @@ Deno.serve(async (req) => {
       }
       const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mpToken}`, 'X-Idempotency-Key': checkout_id },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${mpToken}`,
+          'X-Idempotency-Key': externalReference.split(':').at(-1)!,
+        },
         body: JSON.stringify({
-          transaction_amount: amount, description: `VIRUM - ${plan.name}`,
-          payment_method_id: 'pix', payer: { email: userEmail, identification: { type: 'CPF', number: pix_cpf.replace(/\D/g, '') } },
-          external_reference: externalReference, notification_url: publicWebhookUrl.toString(),
+          transaction_amount: amount,
+          description: plan.name,
+          payment_method_id: 'pix',
+          payer: { email: userEmail, identification: { type: 'CPF', number: pix_cpf.replace(/\D/g, '') } },
+          external_reference: externalReference,
+          notification_url: publicWebhookUrl.toString(),
         }),
       });
       const payment = await mpRes.json();
       const qr = payment.point_of_interaction?.transaction_data;
       if (!mpRes.ok || typeof qr?.qr_code !== 'string' || typeof qr?.qr_code_base64 !== 'string') {
         console.error('Falha ao criar Pix VIRUM', mpRes.status, payment.error, 'cause_codes', Array.isArray(payment.cause) ? payment.cause.map((c: { code?: unknown }) => String(c.code ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)) : []);
-        return new Response(JSON.stringify({ error: 'Não foi possível gerar o Pix.' }), { status: 502, headers: corsHeaders });
+        const known = ['collector', 'payer', 'credential', 'token', 'pix', 'payment_method', 'transaction_amount', 'identification', 'idempotency', 'email', 'account', 'key', 'test', 'production'];
+        const diagnostic = [payment.message, ...(Array.isArray(payment.cause) ? payment.cause.map((c: { description?: unknown }) => c.description) : [])].map(v => String(v ?? '').toLowerCase()).join(' ');
+        console.error('Pix rejection categories', known.filter(word => diagnostic.includes(word)));
+        return new Response(JSON.stringify({ error: 'Não foi possível gerar o Pix.' }), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
       return new Response(JSON.stringify({
         external_reference: externalReference,
