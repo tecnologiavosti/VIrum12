@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Layout } from '@/components/layout/Layout';
@@ -70,11 +70,13 @@ const statusIcons: Record<string, React.ReactNode> = {
 export default function Dashboard() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { access: planAccess, refetch: refetchPlanAccess } = usePlanAccess();
   const [diagnoses, setDiagnoses] = useState<Diagnosis[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loadingData, setLoadingData] = useState(true);
-  const [activeTab, setActiveTab] = useState<'diagnoses' | 'affiliates'>('diagnoses');
+  const activeTab = new URLSearchParams(location.search).get('tab') === 'affiliates' ? 'affiliates' : 'diagnoses';
+  const setActiveTab = (tab: 'diagnoses' | 'affiliates') => navigate(tab === 'affiliates' ? '/account?tab=affiliates' : '/account');
   const [autoDiagnosisLoading, setAutoDiagnosisLoading] = useState(false);
 
   // Filters
@@ -169,12 +171,12 @@ export default function Dashboard() {
 
   // Garante que o botão Histórico funcione também ao chegar de outra tela.
   useEffect(() => {
-    if (loadingData || window.location.hash !== '#historico') return;
+    if (loadingData || location.hash !== '#historico') return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById('historico')?.scrollIntoView({ block: 'start' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [loadingData]);
+  }, [loadingData, location.hash]);
 
   const handleStartDiagnosis = () => {
     if (!planAccess?.has_subscription) { navigate('/pricing'); return; }
@@ -277,21 +279,22 @@ export default function Dashboard() {
   return (
     <PageTransition>
       <Layout>
-        <div className="container mx-auto max-w-7xl px-4 sm:px-6 py-7 sm:py-10 lg:py-12">
+        <div className="container mx-auto px-4 py-6 md:py-9">
           {/* Header */}
-          <motion.div className="mb-8 sm:mb-10 rounded-3xl border border-border/70 bg-gradient-to-br from-muted/60 via-background to-background p-5 sm:p-8 lg:p-10 shadow-sm" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+          <motion.div className="virum-dashboard-intro mb-6 md:mb-8" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
             <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">VIRUM · Área exclusiva</p>
-            <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl text-gradient-gold mb-3 leading-tight">
+            <h1 className="font-serif text-3xl sm:text-4xl xl:text-5xl text-foreground mb-2 tracking-tight">
               Olá, {user?.user_metadata?.full_name?.split(' ')[0] || 'Bem-vindo'}!
             </h1>
             <p className="max-w-2xl text-muted-foreground text-sm sm:text-base leading-relaxed">
               Gerencie seus diagnósticos e acompanhe sua jornada de estilo.
             </p>
-            <div className="flex flex-wrap gap-2 sm:gap-3 mt-6">
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => navigate('/profile')}>
+            <div className="mt-5 flex flex-wrap items-center gap-2 sm:gap-3">
+              <Button onClick={handleStartDiagnosis} className="rounded-full px-5"><Plus className="mr-2 h-4 w-4" /> Novo diagnóstico</Button>
+              <Button variant="outline" size="sm" className="hidden md:inline-flex rounded-full" onClick={() => navigate('/profile')}>
                 <Settings className="mr-2 h-4 w-4" /> Meu Perfil
               </Button>
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={() => navigate('/pricing')}>
+              <Button variant="outline" size="sm" className="hidden md:inline-flex rounded-full" onClick={() => navigate('/pricing')}>
                 <Crown className="mr-2 h-4 w-4" /> Planos
               </Button>
               <Button
@@ -301,7 +304,7 @@ export default function Dashboard() {
               >
                 <Share2 className="mr-2 h-4 w-4" /> Afiliados
               </Button>
-              <Button variant="ghost" size="sm" className="rounded-xl" onClick={handleSignOut}>
+              <Button variant="ghost" size="sm" className="hidden md:inline-flex rounded-full" onClick={handleSignOut}>
                 <LogOut className="mr-2 h-4 w-4" /> Sair
               </Button>
             </div>
@@ -356,7 +359,7 @@ export default function Dashboard() {
 
           {/* Subscription Status */}
           <motion.div
-            className="glass-card rounded-3xl p-5 sm:p-7 lg:p-8 mb-7 shadow-sm"
+            className="glass-card virum-plan-card rounded-2xl p-5 sm:p-6 mb-6 md:mb-8"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.4 }}
@@ -397,36 +400,28 @@ export default function Dashboard() {
 
           {/* Stats + New Diagnosis */}
           <motion.div
-            className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8"
+            className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 md:mb-8"
             variants={staggerContainer}
             initial="initial"
             animate="animate"
           >
-            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-4 sm:p-6 text-left hover:shadow-md transition-shadow">
+            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-3 sm:p-5 text-left border-border/70">
               <div className="text-3xl sm:text-4xl font-serif text-primary">{diagnoses.length}</div>
               <p className="text-sm text-muted-foreground mt-1">Total</p>
             </motion.div>
-            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-4 sm:p-6 text-left hover:shadow-md transition-shadow">
+            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-3 sm:p-5 text-left border-border/70">
               <div className="text-3xl sm:text-4xl font-serif text-accent">{completedCount}</div>
               <p className="text-sm text-muted-foreground mt-1">Concluídos</p>
             </motion.div>
-            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-4 sm:p-6 text-left hover:shadow-md transition-shadow">
+            <motion.div variants={fadeInUp} className="glass-card rounded-2xl p-3 sm:p-5 text-left border-border/70">
               <div className="text-3xl sm:text-4xl font-serif text-primary">{processingCount}</div>
               <p className="text-sm text-muted-foreground mt-1">Em andamento</p>
             </motion.div>
-            <motion.div variants={fadeInUp}>
-              <button
-                onClick={handleStartDiagnosis}
-                className="rounded-2xl border border-foreground bg-foreground p-4 sm:p-5 w-full h-full min-h-[124px] flex flex-col items-start justify-center gap-2 hover:bg-foreground/90 transition-all group text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-              >
-                <Plus className="h-7 w-7 text-background group-hover:scale-110 transition-transform" />
-                <span className="text-sm font-semibold text-background">Novo diagnóstico</span>
-              </button>
-            </motion.div>
+
           </motion.div>
 
           {/* History with Filters */}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
+          <motion.div id="historico" className="virum-diagnosis-history scroll-mt-24" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <h2 className="font-serif text-2xl text-gradient-gold flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-primary" />
